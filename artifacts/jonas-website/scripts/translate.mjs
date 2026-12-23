@@ -44,6 +44,9 @@ Rules:
 - Keep placeholders like {n} and all Markdown syntax exactly as is.
 - Output only the requested format, no commentary.`;
 
+// A rejected key fails every request the same way: stop the whole run at once and say what to do.
+class AuthError extends Error {}
+
 async function claude(language, user) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
@@ -57,6 +60,7 @@ async function claude(language, user) {
       return data.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
     }
     if (res.status === 429 || res.status >= 500) { await new Promise((r) => setTimeout(r, 2000 * attempt)); continue; }
+    if (res.status === 401) throw new AuthError("Claude API 401: the API key was rejected. Create a new key at console.anthropic.com and update the repository secret ANTHROPIC_API_KEY.");
     throw new Error(`Claude API ${res.status}: ${(await res.text()).slice(0, 300)}`);
   }
   throw new Error("Claude API: retries exhausted");
@@ -67,7 +71,7 @@ async function claude(language, user) {
 async function attempt(label, fn) {
   let last;
   for (let i = 1; i <= 3; i++) {
-    try { return await fn(); } catch (e) { last = e; console.log(`  ${label}: attempt ${i} invalid (${e.message.slice(0, 80)})${i < 3 ? ", retrying" : ""}`); }
+    try { return await fn(); } catch (e) { if (e instanceof AuthError) throw e; last = e; console.log(`  ${label}: attempt ${i} invalid (${e.message.slice(0, 80)})${i < 3 ? ", retrying" : ""}`); }
   }
   throw last;
 }
@@ -243,14 +247,19 @@ async function translateCv(lang) {
   console.log(`  cv: written`);
 }
 
+function reportFailure(e) {
+  if (e instanceof AuthError) { console.log(`::error title=Translation API key rejected::${e.message}`); process.exit(1); }
+  console.error(`  FAILED: ${e.message}`);
+  process.exitCode = 1;
+}
 for (const lang of langs) {
   console.log(`${lang} (${NAMES[lang]})`);
   try { await translateDict(lang); await translateContent(lang); await translateCv(lang); }
-  catch (e) { console.error(`  FAILED: ${e.message}`); process.exitCode = 1; }
+  catch (e) { reportFailure(e); }
 }
 // German readers get essays that were written in another language as a translation, too.
 if (!opt("langs")) {
   console.log("de (German, essays only)");
   try { await translateContent("de", true); }
-  catch (e) { console.error(`  FAILED: ${e.message}`); process.exitCode = 1; }
+  catch (e) { reportFailure(e); }
 }
