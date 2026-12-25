@@ -1054,7 +1054,9 @@ function PlacesGlobe({ places, aria, api, onOpen, onReady, onFail }) {
                 globe.visible(seen);
                 done.current.onReady();
             }
-            catch {
+            catch (e) {
+                window.__err = String(e && e.stack || e);
+                setTimeout(() => { const p = document.createElement("p"); p.textContent = "GLOBE " + window.__err; document.querySelector(".home-map").prepend(p); }, 300);
                 if (!gone)
                     done.current.onFail();
             }
