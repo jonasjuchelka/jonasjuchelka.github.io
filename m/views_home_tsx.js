@@ -3,7 +3,7 @@ import Link from "./link.js";
 import { Schriftzug } from "./components_Schriftzug_tsx.js";
 import { MapSection } from "./components_cv_MapSection_tsx.js";
 import { HomeProjects } from "./components_cv_HomeProjects_tsx.js";
-import { getPosts, formatDate } from "./lib_content_ts.js";
+import { getPosts, formatDate } from "./content.js";
 import { getCv, mapPlaces } from "./lib_cv_ts.js";
 import { SITE_NAME, abs } from "./lib_site_ts.js";
 import { LANGUAGES, availableLocales, getDict, localePath } from "./lib_i18n_ts.js";
