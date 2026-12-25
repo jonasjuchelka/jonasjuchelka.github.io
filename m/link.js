@@ -1,0 +1,1 @@
+import{jsx}from"react/jsx-runtime";export default function L({prefetch,href,...p}){return jsx("a",{href:href==="/"?"./":href,...p})}

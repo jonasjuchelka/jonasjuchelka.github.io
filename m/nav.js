@@ -1,0 +1,1 @@
+export const usePathname=()=>"/";export const useRouter=()=>({push(){}});export const useSearchParams=()=>new URLSearchParams()
