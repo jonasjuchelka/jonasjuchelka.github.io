@@ -4,32 +4,39 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 
-/** Spielt die Logo-Animation bei jedem Seitenaufruf. Auf der Startseite erst, wenn der Schriftzug aus dem Bild gescrollt ist. */
+/** Spielt die Logo-Animation bei jedem Seitenaufruf. Auf der Startseite erst, wenn die Leiste oben angekommen ist:
+ *  dann fährt die weiße Insel herein, und J und Inselrand laufen gemeinsam nach links (site.css, „Logo und Animation“).
+ *  Steht der Schriftzug wieder im Bild, verschwindet die Insel, damit der Name nie doppelt zu sehen ist. */
 export function LogoPlayer({ href, label, children }: { href: string; label: string; children: ReactNode }) {
   const ref = useRef<HTMLAnchorElement>(null);
   const path = usePathname();
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let timer = 0;
+    let timer = 0, played = false;
     const play = () => {
-      el.classList.remove("is-wait", "play");
+      played = true;
+      el.classList.remove("play");
       void el.getBoundingClientRect();
       el.classList.add("play");
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => el.classList.remove("play"), 2400);
+      timer = window.setTimeout(() => el.classList.remove("play"), 2800);
     };
     const hero = document.querySelector<HTMLElement>("[data-hero]");
     if (!hero) { play(); return () => window.clearTimeout(timer); }
-    // Auf der Startseite reicht das Foto bis unter die Leiste (Lücke zwischen den beiden Leisten-Inseln). Das Logo spielt,
-    // sobald die Leiste oben angekommen ist.
     const head = el.closest("header");
-    const passed = () => (head ? head.getBoundingClientRect().top : hero.getBoundingClientRect().bottom) < 6;
-    if (passed()) { play(); return () => window.clearTimeout(timer); }
-    el.classList.add("is-wait");
-    const onScroll = () => { if (passed()) { window.removeEventListener("scroll", onScroll); play(); } };
+    const onScroll = () => {
+      const on = (head ? head.getBoundingClientRect().top : hero.getBoundingClientRect().bottom) < 6;
+      if (on === el.classList.contains("is-on")) return;
+      el.classList.toggle("is-on", on);
+      if (on && !played) play();
+      if (!on) { window.clearTimeout(timer); el.classList.remove("play"); }
+    };
+    el.classList.remove("is-on");
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => { window.removeEventListener("scroll", onScroll); window.clearTimeout(timer); el.classList.remove("is-wait"); };
+    window.addEventListener("resize", onScroll);
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); window.clearTimeout(timer); el.classList.remove("is-on", "play"); };
   }, [path]);
   return <Link ref={ref} href={href} className="logo" aria-label={label}>{children}</Link>;
 }
