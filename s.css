@@ -751,7 +751,8 @@ body:has(.home-hero) .site-header{margin-top:var(--hero-h)}
 .home-say{padding-top:clamp(3rem,8vw,5.5rem)}
 .home-say h1{margin:0;font-size:clamp(2.1rem,5.2vw,3.9rem);line-height:1.04;letter-spacing:-.035em}
 .home-say h1>span{display:block}
-@media (max-width:820px){.home-say{padding-top:1.75rem}}
+/* Unter 820px schwebt der Menü-Knopf unten rechts: Das Bild lässt ihm unter der Leiste Platz. */
+@media (max-width:820px){body:has(.home-hero){--hero-h:clamp(24rem,min(100svh - 10.5rem,95vw),60rem)}.home-say{padding-top:1.75rem}}
 /* Handy hochkant: eigenes Foto, das feststeht; Schriftzug unten am Bild, unter dem Kinn. Gleiche Bedingung wie in home.tsx. */
 @media (max-width:600px) and (max-aspect-ratio:4/5){
   body:has(.home-hero){--hero-h:max(18rem,calc(100svh - 15.5rem))}
