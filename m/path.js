@@ -1,1 +1,0 @@
-const o={join:(...a)=>a.join("/").replace(/\/+/g,"/"),resolve:(...a)=>a.join("/").replace(/\/+/g,"/"),basename:(p,e="")=>p.split("/").pop().replace(e,"")};export default o;export const{join,resolve,basename}=o
