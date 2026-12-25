@@ -22,7 +22,7 @@ export function homeMeta(lang: string): Metadata {
 }
 
 // Startseite: nur Foto und Schriftzug, darunter (nach der Leiste) die Aussage und zwei Buttons, dann die aktuellen
-// Projekte (kompakt), die letzten Stationen, Karte und Blog. Ganz unten führt „Als Nächstes“ weiter zu den Projekten.
+// Projekte (kompakt), die letzten Stationen, Globus und Blog. Ganz unten führt „Als Nächstes“ weiter zu den Projekten.
 // Die Leiste sitzt hier unter dem Bild: das Bild liegt absolut oben, die Leiste bekommt per CSS (body:has(.home-hero)) Abstand.
 export function HomeView({ lang }: { lang: string }) {
   const d = getDict(lang);
@@ -33,9 +33,9 @@ export function HomeView({ lang }: { lang: string }) {
     <>
       <section className="home-hero" data-hero aria-label={SITE_NAME}>
         <picture className="home-hero__bg">
-          <source media="(max-width: 820px)" srcSet="/media/fotos/jonas-phone.jpg" />
+          <source media="(max-width: 600px) and (max-aspect-ratio: 4/5)" srcSet="/media/fotos/jonas-phone.jpg" />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/media/fotos/jonas-wide.jpg" alt={t.photoAlt} fetchPriority="high" />
+          <img src="/media/fotos/jonas-breit.jpg" alt={t.photoAlt} fetchPriority="high" />
         </picture>
         <div className="home-hero__shade" aria-hidden="true" />
         <div className="wrap home-hero__in">
