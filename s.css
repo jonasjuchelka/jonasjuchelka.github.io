@@ -836,7 +836,7 @@ html[data-theme="dark"] .home-map{background:#06060d}
 .gpin__l{position:absolute;top:50%;left:calc(100% + .3rem);transform:translateY(-50%);padding:.3rem .5rem .22rem;border-radius:999px;background:rgb(28 43 54/.78);white-space:nowrap;font-family:var(--font-ui);font-weight:var(--weight-ui);font-size:1rem;line-height:1;color:var(--brand-weiss);pointer-events:none}
 .gpin--left .gpin__l{left:auto;right:calc(100% + .3rem)}
 .gpin--under .gpin__l{top:calc(100% + .25rem);left:auto;right:-.5rem;transform:none}
-.places{list-style:none;margin:1.5rem 0 0;padding:0}
+.places{list-style:none;margin:1.5rem -.75rem 0;padding:0}
 .places li+li{border-top:1px solid var(--cv-line)}
 .places__row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:.8rem;align-items:center;width:100%;min-height:52px;padding:.5rem .75rem;border:0;border-radius:14px;background:none;color:var(--brand-weiss);font-family:var(--font-ui);font-weight:var(--weight-ui);font-size:1.1rem;line-height:1.2;text-align:left;cursor:pointer;transition:none}
 .places__row:hover{background:rgb(130 196 245/.24)}
@@ -849,7 +849,7 @@ html[data-theme="dark"] .home-map{background:#06060d}
 @media (max-width:720px){
   .home-map__in{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
   .home-map .cv-h2,.home-map__pic,.home-map .places{grid-area:auto}
-  .home-map .places{margin-top:.5rem}
+  .home-map .places{margin-top:.25rem}
   .globe{width:calc(100% + 1.5rem);margin:.25rem -.75rem -.5rem}
   .gpin{width:11px;height:11px;margin:-5.5px 0 0 -5.5px}
   .gpin--badge{width:26px;height:26px;margin:-13px 0 0 -13px}
