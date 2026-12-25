@@ -1,7 +1,7 @@
 "use client";
 
 // Orte, an denen ich gelebt habe: Globus (WebGL) mit Ortsliste. Ein Klick zeigt, was ich dort gemacht habe.
-// Ohne WebGL 2 steht an derselben Stelle die flache Karte (Winkel-Tripel, Natural Earth).
+// Ohne WebGL steht an derselben Stelle die flache Karte (Winkel-Tripel, Natural Earth).
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CvEntry, MapPlace } from "@/lib/cv-shared";
 import type { Globe } from "@/lib/globe";
@@ -24,8 +24,8 @@ export function MapSection({ entries, places, t, lang, world, title, aria }: {
 
   const turn = useCallback((key: string) => {
     const p = places.find((x) => x.key === key);
-    // Etwas südlich gezielt, damit Ort und Name über der Mitte stehen.
-    if (p) { globe.current?.fly({ lat: p.lat - 12, lon: p.lon }, TURN); globe.current?.focus(p); }
+    // Neben den Ort gezielt (südlich, zum Atlantik hin): so stehen die Stiele schräg und Aachen und München getrennt.
+    if (p) { globe.current?.fly({ lat: p.lat - 26, lon: p.lon + (p.lon > -38 ? -14 : 20) }, TURN); globe.current?.focus(p); }
   }, [places]);
   const open = useCallback((key: string) => {
     window.clearTimeout(timer.current);

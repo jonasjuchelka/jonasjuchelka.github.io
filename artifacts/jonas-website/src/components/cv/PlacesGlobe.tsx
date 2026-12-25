@@ -8,7 +8,7 @@ import type { Globe, View } from "@/lib/globe";
 import { Icon } from "./LogoTile";
 
 /** Höhe des Stiels über dem Boden (1 = Boden). Nachbarn bekommen verschiedene Höhen. */
-const STEM: Record<string, number> = { muenchen: 1.17, berkeley: 1.12, aachen: 1.1, madrid: 1.06, juja: 1.07 };
+const STEM: Record<string, number> = { muenchen: 1.2, berkeley: 1.12, aachen: 1.03, madrid: 1.05, juja: 1.07 };
 
 export function PlacesGlobe({ places, aria, api, onOpen, onReady, onFail }: {
   places: MapPlace[]; aria: string; api: RefObject<Globe | null>;
@@ -34,7 +34,7 @@ export function PlacesGlobe({ places, aria, api, onOpen, onReady, onFail }: {
         const { createGlobe, project } = await import("@/lib/globe");
         if (gone) return;
         const onFrame = (view: View, shown: number) => {
-          const half = cv.clientWidth / 2;
+          const half = cv.clientWidth / 2, room = half < 240 ? 4 : 48;
           for (const p of places) {
             const foot = project(p, view), head = project(p, view, STEM[p.key] ?? 1.07);
             const pin = pins.current[p.key], stem = stems.current[p.key], dot = feet.current[p.key];
@@ -44,6 +44,9 @@ export function PlacesGlobe({ places, aria, api, onOpen, onReady, onFail }: {
             pin.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
             pin.style.opacity = vis.toFixed(2);
             pin.style.visibility = vis < 0.05 ? "hidden" : "visible";
+            // Passt der Name rechts nicht mehr hin (Handy), steht er unter dem Punkt.
+            const name = pin.lastElementChild as HTMLElement;
+            pin.classList.toggle("gpin--under", !pin.classList.contains("gpin--left") && x + pin.offsetWidth / 2 + name.offsetWidth + 5 > half * 2 + room);
             pin.style.zIndex = String(2 + Math.round(foot.z * 10));
             stem.setAttribute("x1", fx.toFixed(1)); stem.setAttribute("y1", fy.toFixed(1));
             stem.setAttribute("x2", x.toFixed(1)); stem.setAttribute("y2", y.toFixed(1));

@@ -1,4 +1,4 @@
-// Erde aus Punkten, direkt in WebGL 2 (keine Bibliothek). Siehe docs/style-guide.md, Abschnitt 6a „Globus“.
+// Erde aus Punkten, direkt in WebGL (keine Bibliothek). Siehe docs/style-guide.md, Abschnitt 6a „Globus“.
 // Aufbau in Schichten, damit später Bögen zwischen den Orten (über `project`) oder ein anderer Anfang der Punkte
 // (Attribut a_from, z. B. aus dem Logo) dazukommen können, ohne den Rest zu ändern.
 //   1. Kugel: eine Fläche mit weichem Rand (Königsblau, Himmelblau)
@@ -47,17 +47,17 @@ export function project(at: View, view: View, h = 1): Projected {
   return { x: x * s, y: y * s, z };
 }
 
-const HEAD = `#version 300 es
-precision highp float;
+const HEAD = `precision highp float;
 `;
 const DOT_VS = `${HEAD}
-in vec4 a_pos;   // xyz auf der Kugel, w: 1 = Land, 0 = Meer
-in vec3 a_from;  // Anfang der Einblendung
-in float a_rnd;
+attribute vec4 a_pos;   // xyz auf der Kugel, w: 1 = Land, 0 = Meer
+attribute vec3 a_from;  // Anfang der Einblendung
+attribute float a_rnd;
 uniform mat3 u_rot;
 uniform float u_in, u_px, u_dpr;
 uniform vec4 u_focus;
-out vec4 v_col;
+varying vec4 v_col;
+varying float v_soft;
 const vec3 HIMMEL = vec3(.455,.686,.859), BABY = vec3(.51,.769,.961), WEISS = vec3(.98);
 void main(){
   float t = clamp(u_in * 1.7 - a_rnd * .7, 0., 1.);
@@ -72,28 +72,28 @@ void main(){
   float near = smoothstep(.9925, .9995, dot(a_pos.xyz, u_focus.xyz)) * u_focus.w;
   float front = smoothstep(-.02, .16, n.z);
   float a = land > .5 ? mix(.05, .5 + .5 * light, front) : (.05 + .5 * rim) * mix(.2, 1., front);
+  a *= mix(1., mix(.5, 1., smoothstep(0., .55, n.z)), land); // zum Rand hin liegen die Punkte dichter
   a = min(1., a + near * land * .5) * t;
   vec3 c = mix(HIMMEL, BABY, light);
   c = mix(c, WEISS, clamp(pow(light, 3.) * .55 * land + near * .8, 0., 1.));
   v_col = vec4(c * a, a);
   gl_PointSize = max(1.2 * u_dpr, u_px * s * (land > .5 ? .64 + .2 * near : .34) * mix(.75, 1., front));
+  v_soft = max(.3, 2. / gl_PointSize);
 }`;
 const DOT_FS = `${HEAD}
-in vec4 v_col;
-out vec4 o;
+varying vec4 v_col;
+varying float v_soft;
 void main(){
   float d = length(gl_PointCoord - .5) * 2.;
-  float w = fwidth(d);
-  o = v_col * (1. - smoothstep(1. - max(w, .3), 1., d));
+  gl_FragColor = v_col * (1. - smoothstep(1. - v_soft, 1., d));
 }`;
 const BALL_VS = `${HEAD}
-in vec2 a_q;
-out vec2 v_p;
+attribute vec2 a_q;
+varying vec2 v_p;
 void main(){ v_p = a_q; gl_Position = vec4(a_q, 0., 1.); }`;
 const BALL_FS = `${HEAD}
-in vec2 v_p;
+varying vec2 v_p;
 uniform float u_in, u_px;
-out vec4 o;
 const vec3 HIMMEL = vec3(.455,.686,.859), BABY = vec3(.51,.769,.961), KOENIG = vec3(.11,.169,.212);
 void main(){
   float k = ${(RADIUS * CAM / Math.sqrt(CAM * CAM - 1)).toFixed(4)};
@@ -105,10 +105,10 @@ void main(){
   vec3 body = mix(KOENIG * .62, KOENIG * 1.25, clamp(dot(vec3(v_p / k, z), normalize(vec3(-.55, .6, .6))), 0., 1.));
   body += HIMMEL * pow(1. - z, 3.2) * .55 * side;
   float halo = exp(-max(0., r - 1.) * 15.) * (1. - inside) * .34 * side * smoothstep(1.25, 1.08, r);
-  o = vec4(body * inside + BABY * halo, inside + halo) * fade;
+  gl_FragColor = vec4(body * inside + BABY * halo, inside + halo) * fade;
 }`;
 
-function program(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram {
+function program(gl: WebGLRenderingContext, vs: string, fs: string): WebGLProgram {
   const p = gl.createProgram()!;
   for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
     const s = gl.createShader(type)!;
@@ -138,33 +138,32 @@ function dots() {
   return new Float32Array(out);
 }
 
-/** Baut den Globus. Wirft einen Fehler, wenn WebGL 2 fehlt; dann zeigt die Seite die flache Karte. */
+/** Baut den Globus. Wirft einen Fehler, wenn WebGL fehlt; dann zeigt die Seite die flache Karte. */
 export function createGlobe(canvas: HTMLCanvasElement, opts: { still: boolean; onFrame: (view: View, shown: number) => void; onLost: () => void }): Globe {
-  const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
-  if (!gl) throw new Error("WebGL 2 fehlt");
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
+  if (!gl) throw new Error("WebGL fehlt");
   const ball = program(gl, BALL_VS, BALL_FS), dot = program(gl, DOT_VS, DOT_FS);
   const uni = (p: WebGLProgram, n: string) => gl.getUniformLocation(p, n);
   const uBall = { in: uni(ball, "u_in"), px: uni(ball, "u_px") };
   const uDot = { rot: uni(dot, "u_rot"), in: uni(dot, "u_in"), px: uni(dot, "u_px"), dpr: uni(dot, "u_dpr"), focus: uni(dot, "u_focus") };
 
-  const attr = (p: WebGLProgram, name: string, size: number, stride: number, off: number) => {
-    const loc = gl.getAttribLocation(p, name);
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride * 4, off * 4);
+  // Eine Schicht: Puffer (einmal gefüllt) und seine Felder [Name, Größe]; `use` schaltet Programm und Felder ein.
+  const layer = (p: WebGLProgram, values: Float32Array, fields: [string, number][]) => {
+    const buf = gl.createBuffer(), stride = fields.reduce((n, f) => n + f[1], 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, values, gl.STATIC_DRAW);
+    const at = fields.map(([name, size]) => ({ loc: gl.getAttribLocation(p, name), size }));
+    const use = () => {
+      gl.useProgram(p);
+      gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+      let off = 0;
+      for (const f of at) { gl.enableVertexAttribArray(f.loc); gl.vertexAttribPointer(f.loc, f.size, gl.FLOAT, false, stride * 4, off * 4); off += f.size; }
+    };
+    const off = () => at.forEach((f) => gl.disableVertexAttribArray(f.loc));
+    return { use, off, count: values.length / stride };
   };
-  const vaoBall = gl.createVertexArray();
-  gl.bindVertexArray(vaoBall);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  attr(ball, "a_q", 2, 2, 0);
-  const pts = dots(), count = pts.length / 8;
-  const vaoDot = gl.createVertexArray();
-  gl.bindVertexArray(vaoDot);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW);
-  attr(dot, "a_pos", 4, 8, 0);
-  attr(dot, "a_from", 3, 8, 4);
-  attr(dot, "a_rnd", 1, 8, 7);
+  const ballLayer = layer(ball, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), [["a_q", 2]]);
+  const dotLayer = layer(dot, dots(), [["a_pos", 4], ["a_from", 3], ["a_rnd", 1]]);
   gl.enable(gl.BLEND);
 
   const view: View = { ...REST };
@@ -188,14 +187,14 @@ export function createGlobe(canvas: HTMLCanvasElement, opts: { still: boolean; o
     gl.viewport(0, 0, px, px);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.useProgram(ball);
+    ballLayer.use();
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform1f(uBall.in, shown);
     gl.uniform1f(uBall.px, (px / 2) * RADIUS);
-    gl.bindVertexArray(vaoBall);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.useProgram(dot);
-    gl.blendFunc(gl.ONE, gl.ONE); // Licht addiert sich
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, ballLayer.count);
+    ballLayer.off();
+    dotLayer.use();
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); // Licht addiert sich, ohne auszubrennen (die Blautöne bleiben)
     // Spalten der Drehung: gleiche Rechnung wie project()
     gl.uniformMatrix3fv(uDot.rot, false, [cl, -sp * sl, cp * sl, 0, cp, sp, -sl, -sp * cl, cp * cl]);
     gl.uniform1f(uDot.in, shown);
@@ -203,8 +202,8 @@ export function createGlobe(canvas: HTMLCanvasElement, opts: { still: boolean; o
     gl.uniform1f(uDot.px, Math.sqrt((4 * Math.PI) / data.n) * (px / 2) * RADIUS);
     const f = spot ?? { lat: 0, lon: 0 };
     gl.uniform4f(uDot.focus, Math.cos(f.lat * RAD) * Math.sin(f.lon * RAD), Math.sin(f.lat * RAD), Math.cos(f.lat * RAD) * Math.cos(f.lon * RAD), glow);
-    gl.bindVertexArray(vaoDot);
-    gl.drawArrays(gl.POINTS, 0, count);
+    gl.drawArrays(gl.POINTS, 0, dotLayer.count);
+    dotLayer.off();
     opts.onFrame(v, shown);
   };
 
