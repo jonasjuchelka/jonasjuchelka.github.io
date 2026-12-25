@@ -813,8 +813,8 @@ body:has(.home-hero) .site-header .logo:focus-visible::before{box-shadow:var(--c
 }
 
 /* Orte: Globus aus Punkten (src/lib/globe.ts) auf voller Breite in Königsblau, daneben die Ortsliste. In beiden Designs dunkel,
-   weil die Punkte leuchten. Ohne WebGL 2 steht hier die flache Karte (.wmap). */
-.home-map{--color-surface:#22343f;--cv-land:var(--brand-himmelblau-dunkel);--cv-line:#3b5266;margin-top:clamp(3rem,7vw,5rem);padding:clamp(2.75rem,6vw,4.5rem) 0;background:var(--brand-koenigsblau);color:var(--brand-weiss);overflow:hidden}
+   weil die Punkte leuchten. Ohne WebGL steht hier die flache Karte (.wmap). */
+.home-map{--color-surface:#22343f;--cv-land:#4a708c;--cv-line:#3b5266;margin-top:clamp(3rem,7vw,5rem);padding:clamp(2.75rem,6vw,4.5rem) 0;background:var(--brand-koenigsblau);color:var(--brand-weiss);overflow:hidden}
 html[data-theme="dark"] .home-map{background:#06060d}
 .home-map__in{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:clamp(1.5rem,4vw,4rem)}
 .home-map .cv-h2{grid-area:2/2;color:var(--brand-weiss)}
@@ -833,8 +833,9 @@ html[data-theme="dark"] .home-map{background:#06060d}
 .gpin--badge::after{inset:-6px}
 .gpin svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .gpin:hover,.gpin:focus-visible{outline:none;box-shadow:0 0 0 4px rgb(130 196 245/.55)}
-.gpin__l{position:absolute;top:50%;left:calc(100% + .45rem);transform:translateY(-50%);white-space:nowrap;font-family:var(--font-ui);font-weight:var(--weight-ui);font-size:1rem;line-height:1;color:var(--brand-weiss);text-shadow:0 0 6px var(--brand-koenigsblau),0 0 2px var(--brand-koenigsblau),0 0 10px var(--brand-koenigsblau);pointer-events:none}
-.gpin--left .gpin__l{left:auto;right:calc(100% + .45rem)}
+.gpin__l{position:absolute;top:50%;left:calc(100% + .3rem);transform:translateY(-50%);padding:.3rem .5rem .22rem;border-radius:999px;background:rgb(28 43 54/.78);white-space:nowrap;font-family:var(--font-ui);font-weight:var(--weight-ui);font-size:1rem;line-height:1;color:var(--brand-weiss);pointer-events:none}
+.gpin--left .gpin__l{left:auto;right:calc(100% + .3rem)}
+.gpin--under .gpin__l{top:calc(100% + .25rem);left:auto;right:-.5rem;transform:none}
 .places{list-style:none;margin:1.5rem 0 0;padding:0}
 .places li+li{border-top:1px solid var(--cv-line)}
 .places__row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:.8rem;align-items:center;width:100%;min-height:52px;padding:.5rem .75rem;border:0;border-radius:14px;background:none;color:var(--brand-weiss);font-family:var(--font-ui);font-weight:var(--weight-ui);font-size:1.1rem;line-height:1.2;text-align:left;cursor:pointer;transition:none}

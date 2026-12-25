@@ -928,7 +928,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.MapSection = MapSection;
 const jsx_runtime_1 = require("jsx.js");
 // Orte, an denen ich gelebt habe: Globus (WebGL) mit Ortsliste. Ein Klick zeigt, was ich dort gemacht habe.
-// Ohne WebGL 2 steht an derselben Stelle die flache Karte (Winkel-Tripel, Natural Earth).
+// Ohne WebGL steht an derselben Stelle die flache Karte (Winkel-Tripel, Natural Earth).
 const react_1 = require("compat.js");
 const components_cv_CvSheet_tsx_js_1 = require("components_cv_CvSheet_tsx.js");
 const components_cv_LogoTile_tsx_js_1 = require("components_cv_LogoTile_tsx.js");
@@ -943,9 +943,9 @@ function MapSection({ entries, places, t, lang, world, title, aria }) {
     (0, react_1.useEffect)(() => () => window.clearTimeout(timer.current), []);
     const turn = (0, react_1.useCallback)((key) => {
         const p = places.find((x) => x.key === key);
-        // Etwas südlich gezielt, damit Ort und Name über der Mitte stehen.
+        // Neben den Ort gezielt (südlich, zum Atlantik hin): so stehen die Stiele schräg und Aachen und München getrennt.
         if (p) {
-            globe.current?.fly({ lat: p.lat - 12, lon: p.lon }, TURN);
+            globe.current?.fly({ lat: p.lat - 26, lon: p.lon + (p.lon > -38 ? -14 : 20) }, TURN);
             globe.current?.focus(p);
         }
     }, [places]);
@@ -1006,7 +1006,7 @@ const jsx_runtime_1 = require("jsx.js");
 const react_1 = require("compat.js");
 const components_cv_LogoTile_tsx_js_1 = require("components_cv_LogoTile_tsx.js");
 /** Höhe des Stiels über dem Boden (1 = Boden). Nachbarn bekommen verschiedene Höhen. */
-const STEM = { muenchen: 1.17, berkeley: 1.12, aachen: 1.1, madrid: 1.06, juja: 1.07 };
+const STEM = { muenchen: 1.2, berkeley: 1.12, aachen: 1.03, madrid: 1.05, juja: 1.07 };
 function PlacesGlobe({ places, aria, api, onOpen, onReady, onFail }) {
     const box = (0, react_1.useRef)(null);
     const canvas = (0, react_1.useRef)(null);
@@ -1028,7 +1028,7 @@ function PlacesGlobe({ places, aria, api, onOpen, onReady, onFail }) {
                 if (gone)
                     return;
                 const onFrame = (view, shown) => {
-                    const half = cv.clientWidth / 2;
+                    const half = cv.clientWidth / 2, room = half < 240 ? 4 : 48;
                     for (const p of places) {
                         const foot = project(p, view), head = project(p, view, STEM[p.key] ?? 1.07);
                         const pin = pins.current[p.key], stem = stems.current[p.key], dot = feet.current[p.key];
@@ -1039,6 +1039,9 @@ function PlacesGlobe({ places, aria, api, onOpen, onReady, onFail }) {
                         pin.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
                         pin.style.opacity = vis.toFixed(2);
                         pin.style.visibility = vis < 0.05 ? "hidden" : "visible";
+                        // Passt der Name rechts nicht mehr hin (Handy), steht er unter dem Punkt.
+                        const name = pin.lastElementChild;
+                        pin.classList.toggle("gpin--under", !pin.classList.contains("gpin--left") && x + pin.offsetWidth / 2 + name.offsetWidth + 5 > half * 2 + room);
                         pin.style.zIndex = String(2 + Math.round(foot.z * 10));
                         stem.setAttribute("x1", fx.toFixed(1));
                         stem.setAttribute("y1", fy.toFixed(1));
@@ -1601,7 +1604,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.REST = exports.RADIUS = void 0;
 exports.project = project;
 exports.createGlobe = createGlobe;
-// Erde aus Punkten, direkt in WebGL 2 (keine Bibliothek). Siehe docs/style-guide.md, Abschnitt 6a „Globus“.
+// Erde aus Punkten, direkt in WebGL (keine Bibliothek). Siehe docs/style-guide.md, Abschnitt 6a „Globus“.
 // Aufbau in Schichten, damit später Bögen zwischen den Orten (über `project`) oder ein anderer Anfang der Punkte
 // (Attribut a_from, z. B. aus dem Logo) dazukommen können, ohne den Rest zu ändern.
 //   1. Kugel: eine Fläche mit weichem Rand (Königsblau, Himmelblau)
@@ -1628,17 +1631,17 @@ function project(at, view, h = 1) {
     const s = (CAM / (CAM - z * h)) * exports.RADIUS * h;
     return { x: x * s, y: y * s, z };
 }
-const HEAD = `#version 300 es
-precision highp float;
+const HEAD = `precision highp float;
 `;
 const DOT_VS = `${HEAD}
-in vec4 a_pos;   // xyz auf der Kugel, w: 1 = Land, 0 = Meer
-in vec3 a_from;  // Anfang der Einblendung
-in float a_rnd;
+attribute vec4 a_pos;   // xyz auf der Kugel, w: 1 = Land, 0 = Meer
+attribute vec3 a_from;  // Anfang der Einblendung
+attribute float a_rnd;
 uniform mat3 u_rot;
 uniform float u_in, u_px, u_dpr;
 uniform vec4 u_focus;
-out vec4 v_col;
+varying vec4 v_col;
+varying float v_soft;
 const vec3 HIMMEL = vec3(.455,.686,.859), BABY = vec3(.51,.769,.961), WEISS = vec3(.98);
 void main(){
   float t = clamp(u_in * 1.7 - a_rnd * .7, 0., 1.);
@@ -1653,28 +1656,28 @@ void main(){
   float near = smoothstep(.9925, .9995, dot(a_pos.xyz, u_focus.xyz)) * u_focus.w;
   float front = smoothstep(-.02, .16, n.z);
   float a = land > .5 ? mix(.05, .5 + .5 * light, front) : (.05 + .5 * rim) * mix(.2, 1., front);
+  a *= mix(1., mix(.5, 1., smoothstep(0., .55, n.z)), land); // zum Rand hin liegen die Punkte dichter
   a = min(1., a + near * land * .5) * t;
   vec3 c = mix(HIMMEL, BABY, light);
   c = mix(c, WEISS, clamp(pow(light, 3.) * .55 * land + near * .8, 0., 1.));
   v_col = vec4(c * a, a);
   gl_PointSize = max(1.2 * u_dpr, u_px * s * (land > .5 ? .64 + .2 * near : .34) * mix(.75, 1., front));
+  v_soft = max(.3, 2. / gl_PointSize);
 }`;
 const DOT_FS = `${HEAD}
-in vec4 v_col;
-out vec4 o;
+varying vec4 v_col;
+varying float v_soft;
 void main(){
   float d = length(gl_PointCoord - .5) * 2.;
-  float w = fwidth(d);
-  o = v_col * (1. - smoothstep(1. - max(w, .3), 1., d));
+  gl_FragColor = v_col * (1. - smoothstep(1. - v_soft, 1., d));
 }`;
 const BALL_VS = `${HEAD}
-in vec2 a_q;
-out vec2 v_p;
+attribute vec2 a_q;
+varying vec2 v_p;
 void main(){ v_p = a_q; gl_Position = vec4(a_q, 0., 1.); }`;
 const BALL_FS = `${HEAD}
-in vec2 v_p;
+varying vec2 v_p;
 uniform float u_in, u_px;
-out vec4 o;
 const vec3 HIMMEL = vec3(.455,.686,.859), BABY = vec3(.51,.769,.961), KOENIG = vec3(.11,.169,.212);
 void main(){
   float k = ${(exports.RADIUS * CAM / Math.sqrt(CAM * CAM - 1)).toFixed(4)};
@@ -1686,7 +1689,7 @@ void main(){
   vec3 body = mix(KOENIG * .62, KOENIG * 1.25, clamp(dot(vec3(v_p / k, z), normalize(vec3(-.55, .6, .6))), 0., 1.));
   body += HIMMEL * pow(1. - z, 3.2) * .55 * side;
   float halo = exp(-max(0., r - 1.) * 15.) * (1. - inside) * .34 * side * smoothstep(1.25, 1.08, r);
-  o = vec4(body * inside + BABY * halo, inside + halo) * fade;
+  gl_FragColor = vec4(body * inside + BABY * halo, inside + halo) * fade;
 }`;
 function program(gl, vs, fs) {
     const p = gl.createProgram();
@@ -1718,33 +1721,36 @@ function dots() {
     }
     return new Float32Array(out);
 }
-/** Baut den Globus. Wirft einen Fehler, wenn WebGL 2 fehlt; dann zeigt die Seite die flache Karte. */
+/** Baut den Globus. Wirft einen Fehler, wenn WebGL fehlt; dann zeigt die Seite die flache Karte. */
 function createGlobe(canvas, opts) {
-    const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
+    const gl = canvas.getContext("webgl", { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
     if (!gl)
-        throw new Error("WebGL 2 fehlt");
+        throw new Error("WebGL fehlt");
     const ball = program(gl, BALL_VS, BALL_FS), dot = program(gl, DOT_VS, DOT_FS);
     const uni = (p, n) => gl.getUniformLocation(p, n);
     const uBall = { in: uni(ball, "u_in"), px: uni(ball, "u_px") };
     const uDot = { rot: uni(dot, "u_rot"), in: uni(dot, "u_in"), px: uni(dot, "u_px"), dpr: uni(dot, "u_dpr"), focus: uni(dot, "u_focus") };
-    const attr = (p, name, size, stride, off) => {
-        const loc = gl.getAttribLocation(p, name);
-        gl.enableVertexAttribArray(loc);
-        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride * 4, off * 4);
+    // Eine Schicht: Puffer (einmal gefüllt) und seine Felder [Name, Größe]; `use` schaltet Programm und Felder ein.
+    const layer = (p, values, fields) => {
+        const buf = gl.createBuffer(), stride = fields.reduce((n, f) => n + f[1], 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, values, gl.STATIC_DRAW);
+        const at = fields.map(([name, size]) => ({ loc: gl.getAttribLocation(p, name), size }));
+        const use = () => {
+            gl.useProgram(p);
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            let off = 0;
+            for (const f of at) {
+                gl.enableVertexAttribArray(f.loc);
+                gl.vertexAttribPointer(f.loc, f.size, gl.FLOAT, false, stride * 4, off * 4);
+                off += f.size;
+            }
+        };
+        const off = () => at.forEach((f) => gl.disableVertexAttribArray(f.loc));
+        return { use, off, count: values.length / stride };
     };
-    const vaoBall = gl.createVertexArray();
-    gl.bindVertexArray(vaoBall);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    attr(ball, "a_q", 2, 2, 0);
-    const pts = dots(), count = pts.length / 8;
-    const vaoDot = gl.createVertexArray();
-    gl.bindVertexArray(vaoDot);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, pts, gl.STATIC_DRAW);
-    attr(dot, "a_pos", 4, 8, 0);
-    attr(dot, "a_from", 3, 8, 4);
-    attr(dot, "a_rnd", 1, 8, 7);
+    const ballLayer = layer(ball, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), [["a_q", 2]]);
+    const dotLayer = layer(dot, dots(), [["a_pos", 4], ["a_from", 3], ["a_rnd", 1]]);
     gl.enable(gl.BLEND);
     const view = { ...exports.REST };
     let shown = opts.still ? 1 : 0; // Einblendung 0 bis 1
@@ -1768,14 +1774,14 @@ function createGlobe(canvas, opts) {
         gl.viewport(0, 0, px, px);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
-        gl.useProgram(ball);
+        ballLayer.use();
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
         gl.uniform1f(uBall.in, shown);
         gl.uniform1f(uBall.px, (px / 2) * exports.RADIUS);
-        gl.bindVertexArray(vaoBall);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        gl.useProgram(dot);
-        gl.blendFunc(gl.ONE, gl.ONE); // Licht addiert sich
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, ballLayer.count);
+        ballLayer.off();
+        dotLayer.use();
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR); // Licht addiert sich, ohne auszubrennen (die Blautöne bleiben)
         // Spalten der Drehung: gleiche Rechnung wie project()
         gl.uniformMatrix3fv(uDot.rot, false, [cl, -sp * sl, cp * sl, 0, cp, sp, -sl, -sp * cl, cp * cl]);
         gl.uniform1f(uDot.in, shown);
@@ -1783,8 +1789,8 @@ function createGlobe(canvas, opts) {
         gl.uniform1f(uDot.px, Math.sqrt((4 * Math.PI) / data_globe_land_json_js_1.default.n) * (px / 2) * exports.RADIUS);
         const f = spot ?? { lat: 0, lon: 0 };
         gl.uniform4f(uDot.focus, Math.cos(f.lat * RAD) * Math.sin(f.lon * RAD), Math.sin(f.lat * RAD), Math.cos(f.lat * RAD) * Math.cos(f.lon * RAD), glow);
-        gl.bindVertexArray(vaoDot);
-        gl.drawArrays(gl.POINTS, 0, count);
+        gl.drawArrays(gl.POINTS, 0, dotLayer.count);
+        dotLayer.off();
         opts.onFrame(v, shown);
     };
     const tick = (now) => {
